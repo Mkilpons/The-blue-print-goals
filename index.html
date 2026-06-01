@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Blueprint — Interactive</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Fira+Code:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg:#F7F6F3; --surface:#FFFFFF; --surface2:#F1F0EC; --border:#E8E6E0; --border2:#D4D0C8;
+  --text:#1A1917; --muted:#9B9589; --muted2:#C4BFB5;
+  --gold:#C9960C; --gold-bg:#FEF3C7; --green:#15803D; --green-bg:#DCFCE7;
+  --red:#DC2626; --red-bg:#FEE2E2; --blue:#1D4ED8; --blue-bg:#DBEAFE;
+  --purple:#7C3AED; --purple-bg:#EDE9FE;
+  --shadow:0 1px 3px rgba(0,0,0,0.08),0 1px 2px rgba(0,0,0,0.04);
+  --shadow-md:0 4px 6px rgba(0,0,0,0.07),0 2px 4px rgba(0,0,0,0.05);
+}
+body { background:var(--bg); color:var(--text); font-family:'Syne',sans-serif; font-size:14px; line-height:1.6; min-height:100vh; }
+.app { display:flex; min-height:100vh; }
+
+/* SIDEBAR */
+.sidebar { width:240px; background:#EFEDE8; border-right:1px solid var(--border); padding:16px 8px; position:fixed; top:0; left:0; bottom:0; overflow-y:auto; z-index:100; }
+.sidebar-logo { padding:8px 12px 20px; font-size:13px; font-weight:800; letter-spacing:2px; color:var(--text); border-bottom:1px solid var(--border2); margin-bottom:12px; display:flex; align-items:center; gap:8px; }
+.sidebar-logo span { color:var(--gold); }
+.nav-section { font-size:10px; font-weight:700; letter-spacing:2px; color:var(--muted); padding:8px 12px 4px; text-transform:uppercase; }
+.nav-item { display:flex; align-items:center; gap:8px; padding:7px 12px; border-radius:6px; cursor:pointer; font-size:13px; font-weight:500; color:var(--muted); transition:all 0.15s; text-decoration:none; }
+.nav-item:hover { background:var(--border); color:var(--text); }
+.nav-item.active { background:var(--surface); color:var(--text); box-shadow:var(--shadow); }
+.nav-item .icon { font-size:15px; width:20px; text-align:center; }
+.sidebar-pnl { margin:16px 8px 0; padding:12px; background:var(--surface); border-radius:8px; border:1px solid var(--border); }
+.sidebar-pnl-label { font-size:10px; color:var(--muted); letter-spacing:1px; text-transform:uppercase; margin-bottom:4px; font-family:'Fira Code',monospace; }
+.sidebar-pnl-value { font-size:22px; font-weight:800; color:var(--green); font-family:'Fira Code',monospace; }
+.sidebar-pnl-sub { font-size:10px; color:var(--muted); margin-top:2px; font-family:'Fira Code',monospace; }
+
+/* MAIN */
+.main { margin-left:240px; flex:1; min-height:100vh; }
+.page-header { padding:48px 48px 24px; border-bottom:1px solid var(--border); background:var(--surface); }
+.page-emoji { font-size:48px; margin-bottom:12px; cursor:pointer; }
+.page-title { font-size:36px; font-weight:800; letter-spacing:-0.5px; margin-bottom:8px; }
+.page-desc { color:var(--muted); font-size:14px; }
+.page-tabs { display:flex; gap:4px; padding:16px 48px 0; background:var(--surface); border-bottom:1px solid var(--border); overflow-x:auto; }
+.tab { padding:8px 16px; font-size:13px; font-weight:600; color:var(--muted); cursor:pointer; border-bottom:2px solid transparent; transition:all 0.15s; white-space:nowrap; }
+.tab:hover { color:var(--text); }
+.tab.active { color:var(--text); border-bottom-color:var(--text); }
+.content { padding:32px 48px; max-width:1100px; }
+.tab-panel { display:none; }
+.tab-panel.active { display:block; }
+
+/* EDITABLE — core */
+[contenteditable] { outline:none; cursor:text; border-radius:4px; transition:background 0.15s; }
+[contenteditable]:hover { background:rgba(0,0,0,0.03); }
+[contenteditable]:focus { background:rgba(55,112,255,0.06); box-shadow:0 0 0 2px rgba(55,112,255,0.2); padding:2px 4px; margin:-2px -4px; }
+[contenteditable]:empty::before { content:attr(data-placeholder); color:var(--muted2); pointer-events:none; }
+.edit-hint { font-size:10px; color:var(--muted2); font-family:'Fira Code',monospace; letter-spacing:1px; display:inline-flex; align-items:center; gap:4px; margin-left:8px; opacity:0; transition:opacity 0.2s; }
+*:hover > .edit-hint, [contenteditable]:focus ~ .edit-hint { opacity:1; }
+
+/* BLOCK SECTIONS */
+.block-section { margin-bottom:32px; }
+.block-heading { font-size:11px; font-weight:700; letter-spacing:2px; text-transform:uppercase; color:var(--muted); margin-bottom:12px; display:flex; align-items:center; gap:8px; }
+.block-heading::after { content:''; flex:1; height:1px; background:var(--border); }
+
+/* STATS */
+.stats-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:24px; }
+.stat-card { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:16px; box-shadow:var(--shadow); }
+.stat-card-label { font-size:10px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; color:var(--muted); margin-bottom:6px; font-family:'Fira Code',monospace; }
+.stat-card-value { font-size:28px; font-weight:800; font-family:'Fira Code',monospace; line-height:1; }
+.stat-card-sub { font-size:11px; color:var(--muted); margin-top:4px; }
+.val-green { color:var(--green); } .val-gold { color:var(--gold); } .val-blue { color:var(--blue); } .val-red { color:var(--red); }
+
+/* PROGRESS */
+.payout-progress { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:20px; margin-bottom:16px; box-shadow:var(--shadow); }
+.payout-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+.payout-title { font-size:14px; font-weight:700; }
+.payout-badge { background:var(--gold-bg); color:var(--gold); font-size:11px; font-weight:700; padding:3px 10px; border-radius:20px; font-family:'Fira Code',monospace; }
+.payout-badge.green { background:var(--green-bg); color:var(--green); }
+.progress-bg { height:8px; background:var(--surface2); border-radius:4px; overflow:hidden; margin-bottom:4px; }
+.progress-fill { height:100%; border-radius:4px; background:linear-gradient(90deg,#C9960C,#F59E0B); transition:width 0.8s cubic-bezier(0.4,0,0.2,1); }
+.progress-fill.green { background:linear-gradient(90deg,#15803D,#22C55E); }
+.progress-labels { display:flex; justify-content:space-between; font-size:11px; color:var(--muted); font-family:'Fira Code',monospace; }
+
+/* TABLE */
+.table-wrap { background:var(--surface); border:1px solid var(--border); border-radius:10px; overflow:hidden; box-shadow:var(--shadow); margin-bottom:16px; }
+.table-header { display:flex; align-items:center; justify-content:space-between; padding:14px 20px; border-bottom:1px solid var(--border); background:var(--surface2); }
+.table-title { font-size:13px; font-weight:700; }
+.btn { display:inline-flex; align-items:center; gap:6px; padding:7px 14px; border-radius:6px; font-size:12px; font-weight:700; cursor:pointer; border:none; font-family:'Syne',sans-serif; transition:all 0.15s; letter-spacing:0.3px; }
+.btn-primary { background:var(--text); color:#fff; }
+.btn-primary:hover { background:#333; }
+.btn-secondary { background:var(--surface2); color:var(--text); border:1px solid var(--border); }
+.btn-secondary:hover { background:var(--border); }
+.btn-danger { background:var(--red-bg); color:var(--red); border:1px solid #FECACA; }
+.btn-danger:hover { background:#FEE2E2; }
+.btn-sm { padding:4px 10px; font-size:11px; }
+table { width:100%; border-collapse:collapse; }
+th { text-align:left; padding:10px 16px; font-size:10px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; color:var(--muted); border-bottom:1px solid var(--border); background:var(--surface2); font-family:'Fira Code',monospace; }
+td { padding:11px 16px; border-bottom:1px solid var(--border); font-size:13px; vertical-align:middle; }
+tr:last-child td { border-bottom:none; }
+tr:hover td { background:var(--surface2); }
+.pnl-positive { color:var(--green); font-weight:700; font-family:'Fira Code',monospace; }
+.pnl-negative { color:var(--red); font-weight:700; font-family:'Fira Code',monospace; }
+.badge { display:inline-block; padding:2px 8px; border-radius:4px; font-size:10px; font-weight:700; letter-spacing:0.5px; }
+.badge-win { background:var(--green-bg); color:var(--green); }
+.badge-loss { background:var(--red-bg); color:var(--red); }
+.badge-be { background:var(--surface2); color:var(--muted); }
+
+/* MODAL */
+.modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,0.4); z-index:1000; display:none; align-items:center; justify-content:center; backdrop-filter:blur(2px); }
+.modal-overlay.open { display:flex; }
+.modal { background:var(--surface); border-radius:12px; padding:28px; width:480px; max-width:95vw; box-shadow:0 20px 60px rgba(0,0,0,0.2); animation:modalIn 0.2s ease; }
+@keyframes modalIn { from{opacity:0;transform:scale(0.96) translateY(8px)} to{opacity:1;transform:scale(1) translateY(0)} }
+.modal-title { font-size:18px; font-weight:800; margin-bottom:20px; }
+.form-group { margin-bottom:16px; }
+.form-label { display:block; font-size:11px; font-weight:700; letter-spacing:1px; text-transform:uppercase; color:var(--muted); margin-bottom:6px; font-family:'Fira Code',monospace; }
+.form-input,.form-select,.form-textarea { width:100%; padding:10px 12px; border:1px solid var(--border2); border-radius:6px; font-size:13px; font-family:'Syne',sans-serif; background:var(--bg); color:var(--text); outline:none; transition:border-color 0.15s; }
+.form-input:focus,.form-select:focus,.form-textarea:focus { border-color:var(--text); }
+.form-textarea { resize:vertical; min-height:80px; line-height:1.5; }
+.form-row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.modal-actions { display:flex; gap:8px; justify-content:flex-end; margin-top:20px; }
+
+/* JOURNAL */
+.journal-entry { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:20px; margin-bottom:12px; box-shadow:var(--shadow); }
+.journal-meta { display:flex; align-items:center; gap:10px; margin-bottom:12px; flex-wrap:wrap; }
+.journal-date { font-family:'Fira Code',monospace; font-size:11px; color:var(--muted); }
+.journal-pnl-tag { font-family:'Fira Code',monospace; font-size:12px; font-weight:700; padding:2px 8px; border-radius:4px; }
+.journal-title-display { font-size:16px; font-weight:700; margin-bottom:6px; }
+.journal-body-display { font-size:13px; color:#555; line-height:1.7; white-space:pre-wrap; }
+.journal-actions { display:flex; gap:6px; margin-top:12px; padding-top:12px; border-top:1px solid var(--border); }
+.add-journal { background:var(--surface); border:2px dashed var(--border2); border-radius:10px; padding:20px; margin-bottom:16px; cursor:pointer; text-align:center; color:var(--muted); font-size:13px; transition:all 0.15s; }
+.add-journal:hover { border-color:var(--text); color:var(--text); background:var(--surface2); }
+.new-journal-form { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:20px; margin-bottom:16px; display:none; box-shadow:var(--shadow-md); }
+.new-journal-form.open { display:block; }
+
+/* VISION */
+.vision-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:16px; }
+.vision-card { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:20px; box-shadow:var(--shadow); }
+.vision-card-header { display:flex; align-items:center; gap:10px; margin-bottom:14px; }
+.vision-icon { width:36px; height:36px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:18px; cursor:pointer; }
+.vision-card-title { font-size:15px; font-weight:700; }
+.vision-card-sub { font-size:11px; color:var(--muted); font-family:'Fira Code',monospace; }
+
+/* CHECKLIST — editable */
+.checklist { list-style:none; }
+.checklist li { display:flex; align-items:flex-start; gap:8px; padding:6px 0; font-size:13px; border-bottom:1px solid var(--border); group:true; }
+.checklist li:last-child { border-bottom:none; }
+.checklist li.done .item-text { text-decoration:line-through; color:var(--muted); }
+.check-box { width:16px; height:16px; border-radius:3px; border:1.5px solid var(--border2); flex-shrink:0; margin-top:3px; display:flex; align-items:center; justify-content:center; font-size:10px; transition:all 0.15s; cursor:pointer; }
+.check-box.checked { background:var(--green); border-color:var(--green); color:#fff; }
+.item-text { flex:1; }
+.del-item { opacity:0; font-size:11px; color:var(--red); cursor:pointer; padding:0 4px; transition:opacity 0.15s; margin-left:auto; flex-shrink:0; }
+.checklist li:hover .del-item { opacity:1; }
+.add-item-row { display:flex; align-items:center; gap:8px; padding:8px 0 4px; }
+.add-item-input { flex:1; border:none; border-bottom:1px dashed var(--border2); background:transparent; font-family:'Syne',sans-serif; font-size:13px; color:var(--text); outline:none; padding:4px 0; }
+.add-item-input::placeholder { color:var(--muted2); }
+.add-item-btn { font-size:11px; color:var(--muted); cursor:pointer; padding:4px 8px; border-radius:4px; border:1px solid var(--border); background:var(--surface2); font-family:'Syne',sans-serif; }
+.add-item-btn:hover { color:var(--text); background:var(--border); }
+
+/* ACCOUNT/CLIENT */
+.acct-grid { display:grid; grid-template-columns:repeat(8,1fr); gap:4px; margin:12px 0; }
+.acct-dot { aspect-ratio:1; border-radius:4px; border:1px solid var(--border); display:flex; align-items:center; justify-content:center; font-size:7px; font-family:'Fira Code',monospace; color:var(--muted2); cursor:pointer; transition:all 0.15s; background:var(--surface2); }
+.acct-dot.seed { background:var(--gold-bg); border-color:var(--gold); color:var(--gold); font-weight:700; }
+.acct-dot.active { background:var(--green-bg); border-color:var(--green); color:var(--green); }
+.client-tracker { display:grid; grid-template-columns:repeat(5,1fr); gap:10px; margin:12px 0; }
+.client-slot { aspect-ratio:1; border-radius:8px; border:2px dashed var(--border2); display:flex; flex-direction:column; align-items:center; justify-content:center; cursor:pointer; transition:all 0.15s; font-size:10px; font-family:'Fira Code',monospace; color:var(--muted); text-align:center; padding:4px; }
+.client-slot:hover { border-color:var(--blue); color:var(--blue); }
+.client-slot.filled { border-style:solid; border-color:var(--blue); background:var(--blue-bg); color:var(--blue); font-weight:700; }
+.client-slot .slot-num { font-size:14px; font-weight:800; margin-bottom:2px; }
+
+/* INCOME TABLE */
+.income-row { display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-bottom:1px solid var(--border); font-size:13px; }
+.income-row:last-child { border-bottom:none; font-weight:800; font-size:15px; }
+.income-source { color:var(--muted); }
+.income-amount { font-family:'Fira Code',monospace; font-weight:700; }
+
+/* MINI CHART */
+.mini-chart { display:flex; align-items:flex-end; gap:4px; height:80px; margin-top:8px; }
+.bar { flex:1; border-radius:3px 3px 0 0; min-height:4px; transition:height 0.5s ease; cursor:pointer; position:relative; }
+.bar:hover::after { content:attr(data-val); position:absolute; bottom:105%; left:50%; transform:translateX(-50%); background:var(--text); color:#fff; padding:2px 6px; border-radius:4px; font-size:10px; white-space:nowrap; font-family:'Fira Code',monospace; }
+
+/* EMPTY */
+.empty-state { text-align:center; padding:40px; color:var(--muted); }
+.empty-state .emoji { font-size:32px; margin-bottom:8px; }
+
+/* EDITABLE TITLE / ICON hover cue */
+.editable-title:hover::after { content:' ✏️'; font-size:0.6em; opacity:0.5; }
+
+/* NOTIFICATION TOAST */
+.toast { position:fixed; bottom:24px; right:24px; background:var(--text); color:#fff; padding:10px 18px; border-radius:8px; font-size:13px; font-weight:600; z-index:9999; opacity:0; transform:translateY(8px); transition:all 0.3s; pointer-events:none; }
+.toast.show { opacity:1; transform:translateY(0); }
+
+@media(max-width:900px){
+  .sidebar{transform:translateX(-100%);}
+  .main{margin-left:0;}
+  .stats-grid{grid-template-columns:1fr 1fr;}
+  .vision-grid{grid-template-columns:1fr;}
+  .content{padding:20px 16px;}
+  .page-header{padding:24px 16px 16px;}
+  .page-tabs{padding:0 16px;}
+}
+@media(max-width:600px){
+  .stats-grid{grid-template-columns:1fr;}
+  .form-row{grid-template-columns:1fr;}
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- SIDEBAR -->
+<aside class="sidebar">
+  <div class="sidebar-logo">📋 <span>THE</span> BLUEPRINT</div>
+  <div class="nav-section">Workspace</div>
+  <a class="nav-item active" onclick="showTab('dashboard')" href="#">
+    <span class="icon">🏠</span> Dashboard
+  </a>
+  <a class="nav-item" onclick="showTab('journal')" href="#">
+    <span class="icon">📓</span> Trade Journal
+  </a>
+  <a class="nav-item" onclick="showTab('vision')" href="#">
+    <span class="icon">🎯</span> Vision Board
+  </a>
+  <a class="nav-item" onclick="showTab('flowmi')" href="#">
+    <span class="icon">💻</span> Flowmi
+  </a>
+  <a class="nav-item" onclick="showTab('llc')" href="#">
+    <span class="icon">🏢</span> LLC Roadmap
+  </a>
+  <div class="sidebar-pnl">
+    <div class="sidebar-pnl-label">Total P&L</div>
+    <div class="sidebar-pnl-value" id="sidebarPnl">$0</div>
+    <div class="sidebar-pnl-sub" id="sidebarDays">0 / 20 days</div>
+  </div>
+</aside>
+
+<!-- MAIN -->
+<main class="main">
+  <div class="page-header">
+    <div class="page-emoji" id="pageEmoji" title="Click to change emoji">📋</div>
+    <div class="page-title editable-title" contenteditable="true" data-placeholder="Page title..." id="pageTitle">The Blueprint</div>
+    <div class="page-desc" contenteditable="true" data-placeholder="Add a description...">Trading Journal · Vision Board · Flowmi · LLC Roadmap</div>
+  </div>
+
+  <div class="page-tabs">
+    <div class="tab active" onclick="showTab('dashboard')">Dashboard</div>
+    <div class="tab" onclick="showTab('journal')">Trade Journal</div>
+    <div class="tab" onclick="showTab('vision')">Vision Board</div>
+    <div class="tab" onclick="showTab('flowmi')">Flowmi</div>
+    <div class="tab" onclick="showTab('llc')">LLC Roadmap</div>
+  </div>
+
+  <div class="content">
+
+  <!-- ===== DASHBOARD ===== -->
+  <div class="tab-panel active" id="panel-dashboard">
+    <div class="block-section">
+      <div class="block-heading">Month 1 — Account Stats</div>
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-card-label" contenteditable="true">Total P&L</div>
+          <div class="stat-card-value val-green" id="totalPnl">$0</div>
+          <div class="stat-card-sub" contenteditable="true">This month</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-label" contenteditable="true">Trading Days</div>
+          <div class="stat-card-value val-blue" id="tradingDays">0/20</div>
+          <div class="stat-card-sub" contenteditable="true">Days logged</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-label" contenteditable="true">Win Rate</div>
+          <div class="stat-card-value val-gold" id="winRate">—</div>
+          <div class="stat-card-sub" contenteditable="true">Winning days</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-label" contenteditable="true">To Payout</div>
+          <div class="stat-card-value" id="toPayout">$2,000</div>
+          <div class="stat-card-sub" contenteditable="true">Need $2K to payout</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="block-section">
+      <div class="block-heading">Payout Progress</div>
+      <div class="payout-progress">
+        <div class="payout-header">
+          <div class="payout-title" contenteditable="true">Payout #1 — $2,000 Goal</div>
+          <div class="payout-badge" id="payout1Badge">In Progress</div>
+        </div>
+        <div class="progress-bg"><div class="progress-fill" id="payout1Bar" style="width:0%"></div></div>
+        <div class="progress-labels"><span id="payout1Left">$0 earned</span><span>$2,000</span></div>
+      </div>
+      <div class="payout-progress">
+        <div class="payout-header">
+          <div class="payout-title" contenteditable="true">Payout #2 — $2,000 Goal</div>
+          <div class="payout-badge" id="payout2Badge">Locked</div>
+        </div>
+        <div class="progress-bg"><div class="progress-fill" id="payout2Bar" style="width:0%"></div></div>
+        <div class="progress-labels"><span id="payout2Left">Unlock after Payout #1</span><span>$2,000</span></div>
+      </div>
+    </div>
+
+    <div class="block-section">
+      <div class="block-heading">Daily P&L Chart</div>
+      <div class="table-wrap" style="padding:20px;">
+        <div style="font-size:11px;color:var(--muted);font-family:'Fira Code',monospace;margin-bottom:8px;">DAILY P&L — BAR VIEW</div>
+        <div class="mini-chart" id="miniChart">
+          <div style="color:var(--muted);font-size:12px;align-self:center;width:100%;text-align:center;">Log trades to see your chart</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="block-section">
+      <div class="block-heading">P&L Log</div>
+      <div class="table-wrap">
+        <div class="table-header">
+          <div class="table-title" contenteditable="true">Trade Log</div>
+          <button class="btn btn-primary" onclick="openModal()">+ Add Day</button>
+        </div>
+        <div id="recentTrades">
+          <div class="empty-state"><div class="emoji">📈</div><p>No trades logged yet. Hit "+ Add Day" to log your first trading day.</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== JOURNAL ===== -->
+  <div class="tab-panel" id="panel-journal">
+    <div class="block-section">
+      <div class="block-heading">Trading Journal</div>
+      <div class="add-journal" id="addJournalBtn" onclick="toggleNewJournal()">✏️ &nbsp; Click to write a new journal entry...</div>
+      <div class="new-journal-form" id="newJournalForm">
+        <div class="form-row" style="margin-bottom:12px;">
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label">Date</label>
+            <input type="date" class="form-input" id="journalDate">
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label">Day P&L (optional)</label>
+            <input type="number" class="form-input" id="journalPnl" placeholder="e.g. 540">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Title / Headline</label>
+          <input type="text" class="form-input" id="journalTitle" placeholder="e.g. Stayed disciplined, stuck to plan">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Journal Entry</label>
+          <textarea class="form-textarea" id="journalBody" placeholder="What happened today? What did you learn? What will you do differently?" style="min-height:120px;"></textarea>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-primary" onclick="saveJournal()">Save Entry</button>
+          <button class="btn btn-secondary" onclick="toggleNewJournal()">Cancel</button>
+        </div>
+      </div>
+      <div id="journalEntries"></div>
+      <div id="journalEmpty" class="empty-state"><div class="emoji">📓</div><p>No journal entries yet.</p></div>
+    </div>
+  </div>
+
+  <!-- ===== VISION ===== -->
+  <div class="tab-panel" id="panel-vision">
+    <div class="block-section">
+      <div class="block-heading">The Master Plan</div>
+      <div class="vision-grid">
+
+        <div class="vision-card">
+          <div class="vision-card-header">
+            <div class="vision-icon" style="background:var(--gold-bg);" onclick="pickEmoji(this)">📈</div>
+            <div>
+              <div class="vision-card-title editable-title" contenteditable="true">Phase 1 — First Payout</div>
+              <div class="vision-card-sub" contenteditable="true">1 account · $50K · Month 1</div>
+            </div>
+          </div>
+          <ul class="checklist" id="phase1List">
+            <li><span class="check-box" onclick="toggleCheckbox(this)"></span><span class="item-text" contenteditable="true">Trade $50K funded account</span><span class="del-item" onclick="delItem(this)">✕</span></li>
+            <li><span class="check-box" onclick="toggleCheckbox(this)"></span><span class="item-text" contenteditable="true">Hit $500/day for 20 days</span><span class="del-item" onclick="delItem(this)">✕</span></li>
+            <li><span class="check-box" onclick="toggleCheckbox(this)"></span><span class="item-text" contenteditable="true">Take first $2K payout</span><span class="del-item" onclick="delItem(this)">✕</span></li>
+            <li><span class="check-box" onclick="toggleCheckbox(this)"></span><span class="item-text" contenteditable="true">Take second $2K payout</span><span class="del-item" onclick="delItem(this)">✕</span></li>
+            <li><span class="check-box" onclick="toggleCheckbox(this)"></span><span class="item-text" contenteditable="true">Use payouts to fund new accounts</span><span class="del-item" onclick="delItem(this)">✕</span></li>
+          </ul>
+          <div class="add-item-row">
+            <input class="add-item-input" placeholder="+ Add item..." onkeydown="addItem(event, 'phase1List')">
+            <button class="add-item-btn" onclick="addItemBtn('phase1List', this.previousElementSibling)">Add</button>
+          </div>
+        </div>
+
+        <div class="vision-card">
+          <div class="vision-card-header">
+            <div class="vision-icon" style="background:var(--green-bg);" onclick="pickEmoji(this)">🏦</div>
+            <div>
+              <div class="vision-card-title editable-title" contenteditable="true">Phase 2 — Scale to 56</div>
+              <div class="vision-card-sub" contenteditable="true">$112K/month target</div>
+            </div>
+          </div>
+          <div class="acct-grid" id="acctGrid"></div>
+          <div style="display:flex;gap:12px;font-size:10px;font-family:'Fira Code',monospace;margin-top:4px;">
+            <span style="color:var(--gold);">★ Current</span>
+            <span style="color:var(--green);">● Active</span>
+            <span style="color:var(--muted);">○ Pending</span>
+          </div>
+          <div style="margin-top:12px;padding:10px;background:var(--green-bg);border-radius:6px;">
+            <div style="font-size:11px;color:var(--green);font-family:'Fira Code',monospace;font-weight:700;" contenteditable="true">56 × $2K/month = $112,000/mo</div>
+          </div>
+        </div>
+
+        <div class="vision-card" style="grid-column:1/-1;">
+          <div class="vision-card-header">
+            <div class="vision-icon" style="background:#F3E8FF;" onclick="pickEmoji(this)">💰</div>
+            <div>
+              <div class="vision-card-title editable-title" contenteditable="true">Full Scale Income Projection</div>
+              <div class="vision-card-sub" contenteditable="true">When everything is built out</div>
+            </div>
+          </div>
+          <div id="incomeTable">
+            <div class="income-row"><span class="income-source" contenteditable="true">📈 Prop Trading — 56 accounts × $2K payout</span><span class="income-amount val-gold" contenteditable="true">$112,000/mo</span></div>
+            <div class="income-row"><span class="income-source" contenteditable="true">💻 Flowmi — Client setup fees (10 clients)</span><span class="income-amount val-blue" contenteditable="true">$15,000/mo</span></div>
+            <div class="income-row"><span class="income-source" contenteditable="true">🔄 Flowmi — Monthly retainers (10 × $400)</span><span class="income-amount val-blue" contenteditable="true">$4,000/mo</span></div>
+            <div class="income-row"><span class="income-source" contenteditable="true">🏢 Business Credit Investments</span><span class="income-amount" style="color:var(--muted);" contenteditable="true">TBD</span></div>
+            <div class="income-row"><span contenteditable="true">Total Monthly Target</span><span class="income-amount val-green" contenteditable="true">$131,000+</span></div>
+          </div>
+          <button class="btn btn-secondary" style="margin-top:12px;font-size:11px;" onclick="addIncomeRow()">+ Add Row</button>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== FLOWMI ===== -->
+  <div class="tab-panel" id="panel-flowmi">
+    <div class="block-section">
+      <div class="block-heading">Flowmi — Month 1 Goals</div>
+      <div class="vision-grid">
+
+        <div class="vision-card">
+          <div class="vision-card-header">
+            <div class="vision-icon" style="background:var(--blue-bg);" onclick="pickEmoji(this)">🎯</div>
+            <div>
+              <div class="vision-card-title editable-title" contenteditable="true">Client Tracker</div>
+              <div class="vision-card-sub" contenteditable="true">Goal: 5–10 clients this month</div>
+            </div>
+          </div>
+          <div style="font-size:11px;color:var(--muted);font-family:'Fira Code',monospace;margin-bottom:8px;">CLICK A SLOT TO MARK AS FILLED</div>
+          <div class="client-tracker" id="clientTracker"></div>
+          <div style="margin-top:12px;display:flex;gap:8px;align-items:center;">
+            <span style="font-size:12px;color:var(--muted);">Clients landed:</span>
+            <span style="font-family:'Fira Code',monospace;font-weight:700;color:var(--blue);" id="clientCount">0 / 10</span>
+          </div>
+        </div>
+
+        <div class="vision-card">
+          <div class="vision-card-header">
+            <div class="vision-icon" style="background:var(--purple-bg);" onclick="pickEmoji(this)">⚡</div>
+            <div>
+              <div class="vision-card-title editable-title" contenteditable="true">Services Checklist</div>
+              <div class="vision-card-sub" contenteditable="true">Track what you offer</div>
+            </div>
+          </div>
+          <ul class="checklist" id="servicesList">
+            <li><span class="check-box checked" onclick="toggleCheckbox(this)">✓</span><span class="item-text" contenteditable="true">Custom Website Design</span><span class="del-item" onclick="delItem(this)">✕</span></li>
+            <li><span class="check-box checked" onclick="toggleCheckbox(this)">✓</span><span class="item-text" contenteditable="true">Online Booking Automation</span><span class="del-item" onclick="delItem(this)">✕</span></li>
+            <li><span class="check-box" onclick="toggleCheckbox(this)"></span><span class="item-text" contenteditable="true">Lead Generation Systems</span><span class="del-item" onclick="delItem(this)">✕</span></li>
+            <li><span class="check-box" onclick="toggleCheckbox(this)"></span><span class="item-text" contenteditable="true">CRM Integration</span><span class="del-item" onclick="delItem(this)">✕</span></li>
+            <li><span class="check-box" onclick="toggleCheckbox(this)"></span><span class="item-text" contenteditable="true">Monthly Retainer Packages</span><span class="del-item" onclick="delItem(this)">✕</span></li>
+          </ul>
+          <div class="add-item-row">
+            <input class="add-item-input" placeholder="+ Add service..." onkeydown="addItem(event,'servicesList')">
+            <button class="add-item-btn" onclick="addItemBtn('servicesList',this.previousElementSibling)">Add</button>
+          </div>
+        </div>
+
+        <div class="vision-card">
+          <div class="vision-card-header">
+            <div class="vision-icon" style="background:var(--gold-bg);" onclick="pickEmoji(this)">📊</div>
+            <div>
+              <div class="vision-card-title editable-title" contenteditable="true">Revenue Model</div>
+              <div class="vision-card-sub" contenteditable="true">Pricing overview</div>
+            </div>
+          </div>
+          <div id="flowmiPricingTable">
+            <div class="income-row"><span class="income-source" contenteditable="true">Website (basic)</span><span class="income-amount val-blue" contenteditable="true">$1,000–2,000</span></div>
+            <div class="income-row"><span class="income-source" contenteditable="true">Website + Booking System</span><span class="income-amount val-blue" contenteditable="true">$2,000–3,500</span></div>
+            <div class="income-row"><span class="income-source" contenteditable="true">Full Automation Package</span><span class="income-amount val-blue" contenteditable="true">$3,500–5,000</span></div>
+            <div class="income-row"><span class="income-source" contenteditable="true">Monthly Retainer</span><span class="income-amount val-gold" contenteditable="true">$300–500/mo</span></div>
+          </div>
+          <button class="btn btn-secondary" style="margin-top:12px;font-size:11px;" onclick="addPricingRow()">+ Add Service</button>
+        </div>
+
+        <div class="vision-card">
+          <div class="vision-card-header">
+            <div class="vision-icon" style="background:var(--green-bg);" onclick="pickEmoji(this)">🎯</div>
+            <div>
+              <div class="vision-card-title editable-title" contenteditable="true">Best Target Clients</div>
+              <div class="vision-card-sub" contenteditable="true">High-intent niches</div>
+            </div>
+          </div>
+          <ul class="checklist" id="nicheList">
+            <li><span class="check-box" onclick="toggleCheckbox(this)"></span><span class="item-text" contenteditable="true">Med Spas / Aesthetics Clinics</span><span class="del-item" onclick="delItem(this)">✕</span></li>
+            <li><span class="check-box" onclick="toggleCheckbox(this)"></span><span class="item-text" contenteditable="true">Hair & Beauty Salons</span><span class="del-item" onclick="delItem(this)">✕</span></li>
+            <li><span class="check-box" onclick="toggleCheckbox(this)"></span><span class="item-text" contenteditable="true">Personal Trainers / Coaches</span><span class="del-item" onclick="delItem(this)">✕</span></li>
+            <li><span class="check-box" onclick="toggleCheckbox(this)"></span><span class="item-text" contenteditable="true">Real Estate Agents</span><span class="del-item" onclick="delItem(this)">✕</span></li>
+            <li><span class="check-box" onclick="toggleCheckbox(this)"></span><span class="item-text" contenteditable="true">Tattoo / Barber Shops</span><span class="del-item" onclick="delItem(this)">✕</span></li>
+          </ul>
+          <div class="add-item-row">
+            <input class="add-item-input" placeholder="+ Add niche..." onkeydown="addItem(event,'nicheList')">
+            <button class="add-item-btn" onclick="addItemBtn('nicheList',this.previousElementSibling)">Add</button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== LLC ===== -->
+  <div class="tab-panel" id="panel-llc">
+    <div class="block-section">
+      <div class="block-heading">LLC Roadmap</div>
+      <div class="vision-grid">
+
+        <div class="vision-card">
+          <div class="vision-card-header">
+            <div class="vision-icon" style="background:var(--gold-bg);" onclick="pickEmoji(this)">🏢</div>
+            <div>
+              <div class="vision-card-title editable-title" contenteditable="true">LLC Formation Steps</div>
+              <div class="vision-card-sub" contenteditable="true">After first payout</div>
+            </div>
+          </div>
+          <ul class="checklist" id="llcList">
+            <li><span class="check-box" onclick="toggleCheckbox(this)"></span><span class="item-text" contenteditable="true">Get first $2K payout ← do this first</span><span class="del-item" onclick="delItem(this)">✕</span></li>
+            <li><span class="check-box" onclick="toggleCheckbox(this)"></span><span class="item-text" contenteditable="true">Choose LLC name + check availability</span><span class="del-item" onclick="delItem(this)">✕</span></li>
+            <li><span class="check-box" onclick="toggleCheckbox(this)"></span><span class="item-text" contenteditable="true">File Articles of Organization ($50–500)</span><span class="del-item" onclick="delItem(this)">✕</span></li>
+            <li><span class="check-box" onclick="toggleCheckbox(this)"></span><span class="item-text" contenteditable="true">Get EIN from IRS (free, irs.gov)</span><span class="del-item" onclick="delItem(this)">✕</span></li>
+            <li><span class="check-box" onclick="toggleCheckbox(this)"></span><span class="item-text" contenteditable="true">Open business bank account</span><span class="del-item" onclick="delItem(this)">✕</span></li>
+            <li><span class="check-box" onclick="toggleCheckbox(this)"></span><span class="item-text" contenteditable="true">Route all prop firm payouts to LLC</span><span class="del-item" onclick="delItem(this)">✕</span></li>
+            <li><span class="check-box" onclick="toggleCheckbox(this)"></span><span class="item-text" contenteditable="true">Set up bookkeeping (Wave or QuickBooks)</span><span class="del-item" onclick="delItem(this)">✕</span></li>
+          </ul>
+          <div class="add-item-row">
+            <input class="add-item-input" placeholder="+ Add step..." onkeydown="addItem(event,'llcList')">
+            <button class="add-item-btn" onclick="addItemBtn('llcList',this.previousElementSibling)">Add</button>
+          </div>
+        </div>
+
+        <div class="vision-card">
+          <div class="vision-card-header">
+            <div class="vision-icon" style="background:var(--blue-bg);" onclick="pickEmoji(this)">💳</div>
+            <div>
+              <div class="vision-card-title editable-title" contenteditable="true">Business Credit Timeline</div>
+              <div class="vision-card-sub" contenteditable="true">Build & leverage</div>
+            </div>
+          </div>
+          <ul class="checklist" id="creditList">
+            <li><span class="check-box" onclick="toggleCheckbox(this)"></span><span class="item-text" contenteditable="true">Month 1: Form LLC, open biz bank acct</span><span class="del-item" onclick="delItem(this)">✕</span></li>
+            <li><span class="check-box" onclick="toggleCheckbox(this)"></span><span class="item-text" contenteditable="true">Month 1–2: Deposit payouts consistently</span><span class="del-item" onclick="delItem(this)">✕</span></li>
+            <li><span class="check-box" onclick="toggleCheckbox(this)"></span><span class="item-text" contenteditable="true">Month 2: Apply for business credit card</span><span class="del-item" onclick="delItem(this)">✕</span></li>
+            <li><span class="check-box" onclick="toggleCheckbox(this)"></span><span class="item-text" contenteditable="true">Month 3: Apply for business line of credit</span><span class="del-item" onclick="delItem(this)">✕</span></li>
+            <li><span class="check-box" onclick="toggleCheckbox(this)"></span><span class="item-text" contenteditable="true">Month 4–6: Show revenue history to banks</span><span class="del-item" onclick="delItem(this)">✕</span></li>
+            <li><span class="check-box" onclick="toggleCheckbox(this)"></span><span class="item-text" contenteditable="true">Month 6+: Deploy capital into investments</span><span class="del-item" onclick="delItem(this)">✕</span></li>
+          </ul>
+          <div class="add-item-row">
+            <input class="add-item-input" placeholder="+ Add milestone..." onkeydown="addItem(event,'creditList')">
+            <button class="add-item-btn" onclick="addItemBtn('creditList',this.previousElementSibling)">Add</button>
+          </div>
+        </div>
+
+        <div class="vision-card" style="grid-column:1/-1;">
+          <div class="vision-card-header">
+            <div class="vision-icon" style="background:var(--green-bg);" onclick="pickEmoji(this)">🏦</div>
+            <div>
+              <div class="vision-card-title editable-title" contenteditable="true">Where to File & Open Accounts</div>
+              <div class="vision-card-sub" contenteditable="true">Quick reference</div>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;" id="refCards">
+            <div style="padding:14px;background:var(--surface2);border-radius:8px;">
+              <div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:6px;font-family:'Fira Code',monospace;letter-spacing:1px;" contenteditable="true">FILE LLC</div>
+              <div style="font-size:13px;line-height:1.8;" contenteditable="true">Your state's Secretary of State website. Or: ZenBusiness, Northwest ($49+)</div>
+            </div>
+            <div style="padding:14px;background:var(--surface2);border-radius:8px;">
+              <div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:6px;font-family:'Fira Code',monospace;letter-spacing:1px;" contenteditable="true">BUSINESS BANK</div>
+              <div style="font-size:13px;line-height:1.8;" contenteditable="true">Chase Business, Mercury (online, no fees), Relay Bank</div>
+            </div>
+            <div style="padding:14px;background:var(--surface2);border-radius:8px;">
+              <div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:6px;font-family:'Fira Code',monospace;letter-spacing:1px;" contenteditable="true">BUSINESS CREDIT</div>
+              <div style="font-size:13px;line-height:1.8;" contenteditable="true">Chase Ink Card, Amex Blue Business, Kabbage / Fundbox (LOC)</div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  </div><!-- end .content -->
+</main>
+</div>
+
+<!-- ADD TRADE MODAL -->
+<div class="modal-overlay" id="tradeModal">
+  <div class="modal">
+    <div class="modal-title">📈 Log Trading Day</div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Date</label>
+        <input type="date" class="form-input" id="tradeDate">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Day P&L ($)</label>
+        <input type="number" class="form-input" id="tradePnl" placeholder="e.g. 520">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Instrument</label>
+        <input type="text" class="form-input" id="tradeInstrument" placeholder="e.g. ES, NQ, MES">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Result</label>
+        <select class="form-select" id="tradeResult">
+          <option value="win">✅ Win</option>
+          <option value="loss">❌ Loss</option>
+          <option value="be">➡️ Break Even</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Notes (optional)</label>
+      <textarea class="form-textarea" id="tradeNotes" placeholder="What went well? What can improve?"></textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveTrade()">Save Trade Day</button>
+    </div>
+  </div>
+</div>
+
+<!-- EMOJI PICKER MODAL -->
+<div class="modal-overlay" id="emojiModal">
+  <div class="modal" style="width:360px;">
+    <div class="modal-title">Pick an Emoji</div>
+    <div id="emojiGrid" style="display:grid;grid-template-columns:repeat(8,1fr);gap:8px;max-height:240px;overflow-y:auto;margin-bottom:16px;"></div>
+    <div class="modal-actions"><button class="btn btn-secondary" onclick="closeEmojiModal()">Cancel</button></div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ===== STATE =====
+let trades = JSON.parse(localStorage.getItem('bp_trades')||'[]');
+let journals = JSON.parse(localStorage.getItem('bp_journals')||'[]');
+let clientsFilled = JSON.parse(localStorage.getItem('bp_clients')||'[]');
+let acctsFilled = JSON.parse(localStorage.getItem('bp_accts')||'[0]');
+let emojiTarget = null;
+
+const EMOJIS = ['📈','📉','💰','💵','🏦','🏢','💼','💻','🎯','🚀','⚡','🔥','💡','🧠','📊','📋','📓','✅','🎉','🌟','💎','🏆','👑','🌙','☀️','🌊','🏋️','🚗','🍽️','❤️','💪','🛡️','⚔️','🗝️','🔑','📱','🖥️','🌐','🏗️','🎪'];
+
+// ===== TOAST =====
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 2000);
+}
+
+// ===== TABS =====
+function showTab(name) {
+  document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('panel-'+name).classList.add('active');
+  const idx = ['dashboard','journal','vision','flowmi','llc'].indexOf(name);
+  document.querySelectorAll('.tab')[idx].classList.add('active');
+  document.querySelectorAll('.nav-item')[idx].classList.add('active');
+}
+
+// ===== EMOJI PICKER =====
+function pickEmoji(el) {
+  emojiTarget = el;
+  const grid = document.getElementById('emojiGrid');
+  grid.innerHTML = EMOJIS.map(e=>`<div onclick="setEmoji('${e}')" style="font-size:22px;cursor:pointer;text-align:center;padding:6px;border-radius:6px;transition:background 0.1s;" onmouseover="this.style.background='#f0f0ec'" onmouseout="this.style.background=''">${e}</div>`).join('');
+  document.getElementById('emojiModal').classList.add('open');
+}
+function setEmoji(e) {
+  if(emojiTarget) emojiTarget.textContent = e;
+  closeEmojiModal();
+  toast('Emoji updated ✓');
+}
+function closeEmojiModal() {
+  document.getElementById('emojiModal').classList.remove('open');
+  emojiTarget = null;
+}
+document.getElementById('pageEmoji').onclick = function() { pickEmoji(this); };
+
+// ===== MODAL =====
+function openModal() {
+  document.getElementById('tradeModal').classList.add('open');
+  document.getElementById('tradeDate').value = new Date().toISOString().split('T')[0];
+}
+function closeModal() {
+  document.getElementById('tradeModal').classList.remove('open');
+  ['tradePnl','tradeNotes','tradeInstrument'].forEach(id=>document.getElementById(id).value='');
+}
+function saveTrade() {
+  const date = document.getElementById('tradeDate').value;
+  const pnl = parseFloat(document.getElementById('tradePnl').value);
+  const instrument = document.getElementById('tradeInstrument').value||'Futures';
+  const result = document.getElementById('tradeResult').value;
+  const notes = document.getElementById('tradeNotes').value;
+  if(!date||isNaN(pnl)){alert('Please enter a date and P&L amount.');return;}
+  trades.unshift({id:Date.now(),date,pnl,instrument,result,notes});
+  localStorage.setItem('bp_trades',JSON.stringify(trades));
+  closeModal();
+  renderAll();
+  toast('Trade logged ✓');
+}
+function deleteTrade(id) {
+  if(!confirm('Delete this entry?'))return;
+  trades = trades.filter(t=>t.id!==id);
+  localStorage.setItem('bp_trades',JSON.stringify(trades));
+  renderAll();
+}
+
+// ===== JOURNAL =====
+function toggleNewJournal() {
+  const f = document.getElementById('newJournalForm');
+  f.classList.toggle('open');
+  if(f.classList.contains('open')) document.getElementById('journalDate').value=new Date().toISOString().split('T')[0];
+}
+function saveJournal() {
+  const date = document.getElementById('journalDate').value;
+  const title = document.getElementById('journalTitle').value||'Untitled Entry';
+  const body = document.getElementById('journalBody').value;
+  const pnl = document.getElementById('journalPnl').value;
+  if(!date){alert('Please select a date.');return;}
+  journals.unshift({id:Date.now(),date,title,body,pnl:pnl?parseFloat(pnl):null});
+  localStorage.setItem('bp_journals',JSON.stringify(journals));
+  ['journalTitle','journalBody','journalPnl'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('newJournalForm').classList.remove('open');
+  renderJournals();
+  toast('Journal saved ✓');
+}
+function deleteJournal(id) {
+  if(!confirm('Delete this journal entry?'))return;
+  journals = journals.filter(j=>j.id!==id);
+  localStorage.setItem('bp_journals',JSON.stringify(journals));
+  renderJournals();
+}
+
+// ===== CHECKLIST =====
+function toggleCheckbox(box) {
+  box.classList.toggle('checked');
+  box.textContent = box.classList.contains('checked') ? '✓' : '';
+  box.closest('li').classList.toggle('done', box.classList.contains('checked'));
+}
+function delItem(btn) {
+  btn.closest('li').remove();
+}
+function addItem(event, listId) {
+  if(event.key==='Enter'){
+    event.preventDefault();
+    addItemBtn(listId, event.target);
+  }
+}
+function addItemBtn(listId, input) {
+  const val = input.value.trim();
+  if(!val) return;
+  const ul = document.getElementById(listId);
+  const li = document.createElement('li');
+  li.innerHTML = `<span class="check-box" onclick="toggleCheckbox(this)"></span><span class="item-text" contenteditable="true">${val}</span><span class="del-item" onclick="delItem(this)">✕</span>`;
+  ul.appendChild(li);
+  input.value = '';
+  toast('Item added ✓');
+}
+
+// ===== INCOME ROW =====
+function addIncomeRow() {
+  const t = document.getElementById('incomeTable');
+  const row = document.createElement('div');
+  row.className = 'income-row';
+  row.innerHTML = `<span class="income-source" contenteditable="true">New income source</span><span class="income-amount val-green" contenteditable="true">$0/mo</span>`;
+  t.appendChild(row);
+  row.querySelector('[contenteditable]').focus();
+}
+function addPricingRow() {
+  const t = document.getElementById('flowmiPricingTable');
+  const row = document.createElement('div');
+  row.className = 'income-row';
+  row.innerHTML = `<span class="income-source" contenteditable="true">New service</span><span class="income-amount val-blue" contenteditable="true">$0</span>`;
+  t.appendChild(row);
+  row.querySelector('[contenteditable]').focus();
+}
+
+// ===== CLIENTS =====
+function buildClientTracker() {
+  const ct = document.getElementById('clientTracker');
+  if(!ct) return;
+  ct.innerHTML = '';
+  for(let i=1;i<=10;i++){
+    const s = document.createElement('div');
+    s.className = 'client-slot'+(clientsFilled.includes(i)?' filled':'');
+    s.innerHTML = `<div class="slot-num">${i}</div><div>Client</div>`;
+    s.onclick = ()=>{
+      if(clientsFilled.includes(i)) clientsFilled=clientsFilled.filter(x=>x!==i);
+      else clientsFilled.push(i);
+      localStorage.setItem('bp_clients',JSON.stringify(clientsFilled));
+      buildClientTracker();
+    };
+    ct.appendChild(s);
+  }
+  const cc = document.getElementById('clientCount');
+  if(cc) cc.textContent = clientsFilled.length+' / 10';
+}
+
+// ===== ACCOUNT GRID =====
+function buildAcctGrid() {
+  const ag = document.getElementById('acctGrid');
+  if(!ag) return;
+  ag.innerHTML = '';
+  for(let i=0;i<56;i++){
+    const d = document.createElement('div');
+    d.className = 'acct-dot'+(i===0?' seed':(acctsFilled.includes(i)?' active':''));
+    d.textContent = i===0?'★':(i+1);
+    if(i!==0){
+      d.onclick=()=>{
+        if(acctsFilled.includes(i)) acctsFilled=acctsFilled.filter(x=>x!==i);
+        else acctsFilled.push(i);
+        localStorage.setItem('bp_accts',JSON.stringify(acctsFilled));
+        buildAcctGrid();
+      };
+    }
+    ag.appendChild(d);
+  }
+}
+
+// ===== RENDER STATS =====
+function renderStats() {
+  const total = trades.reduce((s,t)=>s+t.pnl,0);
+  const wins = trades.filter(t=>t.result==='win').length;
+  const days = trades.length;
+  const p1 = Math.min(total,2000), p2 = Math.max(0,Math.min(total-2000,2000));
+  const p1pct = Math.min(100,(p1/2000)*100), p2pct = Math.min(100,(p2/2000)*100);
+  const remaining = Math.max(0,2000-total);
+  const fmt = n=>n>=0?'+$'+n.toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g,','):'-$'+Math.abs(n).toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g,',');
+
+  const sp=document.getElementById('sidebarPnl');
+  if(sp){sp.textContent=fmt(total);sp.style.color=total>=0?'var(--green)':'var(--red)';}
+  const sd=document.getElementById('sidebarDays');
+  if(sd) sd.textContent=days+' / 20 days';
+  const tp=document.getElementById('totalPnl');
+  if(tp){tp.textContent=fmt(total);tp.className='stat-card-value '+(total>=0?'val-green':'val-red');}
+  const td=document.getElementById('tradingDays');
+  if(td) td.textContent=days+'/20';
+  const wr=document.getElementById('winRate');
+  if(wr) wr.textContent=days>0?Math.round((wins/days)*100)+'%':'—';
+  const top=document.getElementById('toPayout');
+  if(top){top.textContent=remaining>0?'$'+remaining.toFixed(0)+' left':'🎉 Hit!';top.className='stat-card-value '+(remaining===0?'val-green':'');}
+
+  const p1b=document.getElementById('payout1Bar');
+  if(p1b){p1b.style.width=p1pct+'%';if(p1pct>=100)p1b.classList.add('green');}
+  const p1l=document.getElementById('payout1Left');
+  if(p1l) p1l.textContent='$'+p1.toFixed(0)+' earned';
+  const p1badge=document.getElementById('payout1Badge');
+  if(p1badge){if(p1>=2000){p1badge.textContent='✅ Complete';p1badge.className='payout-badge green';}else{p1badge.textContent='In Progress';p1badge.className='payout-badge';}}
+
+  const p2b=document.getElementById('payout2Bar');
+  if(p2b){p2b.style.width=p2pct+'%';if(p2pct>=100)p2b.classList.add('green');}
+  const p2l=document.getElementById('payout2Left');
+  if(p2l) p2l.textContent=total>=2000?'$'+p2.toFixed(0)+' earned':'Unlock after Payout #1';
+  const p2badge=document.getElementById('payout2Badge');
+  if(p2badge){if(p2>=2000){p2badge.textContent='✅ Complete';p2badge.className='payout-badge green';}else if(total>=2000){p2badge.textContent='In Progress';p2badge.className='payout-badge';}else{p2badge.textContent='Locked';p2badge.className='payout-badge';}}
+}
+
+// ===== RENDER TRADES =====
+function renderTrades() {
+  const c=document.getElementById('recentTrades');
+  if(!c) return;
+  if(trades.length===0){c.innerHTML='<div class="empty-state"><div class="emoji">📈</div><p>No trades logged yet. Hit "+ Add Day" to log your first trading day.</p></div>';return;}
+  const fmt=n=>n>=0?'+$'+n.toFixed(0):'-$'+Math.abs(n).toFixed(0);
+  const rows=trades.map(t=>`<tr>
+    <td>${new Date(t.date+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}</td>
+    <td>${t.instrument||'Futures'}</td>
+    <td class="${t.pnl>=0?'pnl-positive':'pnl-negative'}">${fmt(t.pnl)}</td>
+    <td><span class="badge badge-${t.result==='win'?'win':t.result==='loss'?'loss':'be'}">${t.result==='win'?'WIN':t.result==='loss'?'LOSS':'BE'}</span></td>
+    <td style="color:var(--muted);max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${t.notes||'—'}</td>
+    <td><button class="btn btn-danger btn-sm" onclick="deleteTrade(${t.id})">Delete</button></td>
+  </tr>`).join('');
+  c.innerHTML=`<table><thead><tr><th>Date</th><th>Instrument</th><th>P&L</th><th>Result</th><th>Notes</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+// ===== RENDER CHART =====
+function renderChart() {
+  const chart=document.getElementById('miniChart');
+  if(!chart) return;
+  if(trades.length===0){chart.innerHTML='<div style="color:var(--muted);font-size:12px;align-self:center;width:100%;text-align:center;">Log trades to see your chart</div>';return;}
+  const sorted=[...trades].sort((a,b)=>new Date(a.date)-new Date(b.date));
+  const max=Math.max(...sorted.map(t=>Math.abs(t.pnl)),100);
+  chart.innerHTML=sorted.map(t=>{
+    const h=Math.max(4,(Math.abs(t.pnl)/max)*70);
+    const color=t.pnl>=0?'var(--green)':'var(--red)';
+    const label=(t.pnl>=0?'+$':'-$')+Math.abs(t.pnl).toFixed(0);
+    return `<div class="bar" style="background:${color};height:${h}px;opacity:0.85;" data-val="${label}" title="${label}"></div>`;
+  }).join('');
+}
+
+// ===== RENDER JOURNALS =====
+function renderJournals() {
+  const c=document.getElementById('journalEntries');
+  const empty=document.getElementById('journalEmpty');
+  if(!c) return;
+  if(journals.length===0){c.innerHTML='';if(empty)empty.style.display='block';return;}
+  if(empty) empty.style.display='none';
+  c.innerHTML=journals.map(j=>{
+    const hasPnl=j.pnl!==null&&j.pnl!==undefined;
+    const pnlColor=hasPnl?(j.pnl>=0?'background:var(--green-bg);color:var(--green)':'background:var(--red-bg);color:var(--red)'):'';
+    const pnlText=hasPnl?(j.pnl>=0?'+$'+j.pnl.toFixed(0):'-$'+Math.abs(j.pnl).toFixed(0)):'';
+    return `<div class="journal-entry">
+      <div class="journal-meta">
+        <span class="journal-date">${new Date(j.date+'T12:00:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'})}</span>
+        ${hasPnl?`<span class="journal-pnl-tag" style="${pnlColor}">${pnlText}</span>`:''}
+      </div>
+      <div class="journal-title-display">${j.title}</div>
+      ${j.body?`<div class="journal-body-display">${j.body}</div>`:''}
+      <div class="journal-actions">
+        <button class="btn btn-danger btn-sm" onclick="deleteJournal(${j.id})">Delete</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ===== RENDER ALL =====
+function renderAll() {
+  renderStats(); renderTrades(); renderChart(); renderJournals();
+  buildClientTracker(); buildAcctGrid();
+}
+
+// Close modals on overlay click
+document.getElementById('tradeModal').addEventListener('click',function(e){if(e.target===this)closeModal();});
+document.getElementById('emojiModal').addEventListener('click',function(e){if(e.target===this)closeEmojiModal();});
+
+renderAll();
+</script>
+</body>
+</html>
